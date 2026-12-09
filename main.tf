@@ -2,7 +2,7 @@
 
 provider "aws" {
   region = var.aws_region
-  
+
   default_tags {
     tags = {
       Project     = "Three-Tier-VPC"
@@ -18,7 +18,7 @@ resource "aws_vpc" "main" {
   cidr_block           = var.vpc_cidr
   enable_dns_support   = true
   enable_dns_hostnames = true
-  
+
   tags = {
     Name = "${var.environment}-vpc"
   }
@@ -28,7 +28,7 @@ resource "aws_vpc" "main" {
 
 resource "aws_internet_gateway" "main" {
   vpc_id = aws_vpc.main.id
-  
+
   tags = {
     Name = "${var.environment}-igw"
   }
@@ -42,7 +42,7 @@ resource "aws_subnet" "public" {
   cidr_block              = cidrsubnet(var.vpc_cidr, 8, count.index)
   availability_zone       = var.availability_zones[count.index]
   map_public_ip_on_launch = true
-  
+
   tags = {
     Name = "${var.environment}-public-subnet-${count.index + 1}"
     Tier = "web"
@@ -56,7 +56,7 @@ resource "aws_subnet" "private_app" {
   vpc_id            = aws_vpc.main.id
   cidr_block        = cidrsubnet(var.vpc_cidr, 8, count.index + 3)
   availability_zone = var.availability_zones[count.index]
-  
+
   tags = {
     Name = "${var.environment}-private-app-subnet-${count.index + 1}"
     Tier = "application"
@@ -70,7 +70,7 @@ resource "aws_subnet" "private_db" {
   vpc_id            = aws_vpc.main.id
   cidr_block        = cidrsubnet(var.vpc_cidr, 8, count.index + 6)
   availability_zone = var.availability_zones[count.index]
-  
+
   tags = {
     Name = "${var.environment}-private-db-subnet-${count.index + 1}"
     Tier = "database"
@@ -82,7 +82,7 @@ resource "aws_subnet" "private_db" {
 resource "aws_eip" "nat" {
   count  = length(var.availability_zones)
   domain = "vpc"
-  
+
   tags = {
     Name = "${var.environment}-nat-eip-${count.index + 1}"
   }
@@ -94,11 +94,11 @@ resource "aws_nat_gateway" "main" {
   count         = length(var.availability_zones)
   allocation_id = aws_eip.nat[count.index].id
   subnet_id     = aws_subnet.public[count.index].id
-  
+
   tags = {
     Name = "${var.environment}-nat-gw-${count.index + 1}"
   }
-  
+
   depends_on = [aws_internet_gateway.main]
 }
 
@@ -107,12 +107,12 @@ resource "aws_nat_gateway" "main" {
 # Public Route Table
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.main.id
-  
+
   route {
     cidr_block = "0.0.0.0/0"
     gateway_id = aws_internet_gateway.main.id
   }
-  
+
   tags = {
     Name = "${var.environment}-public-rt"
   }
@@ -121,12 +121,12 @@ resource "aws_route_table" "public" {
 # Private Application Route Table
 resource "aws_route_table" "private_app" {
   vpc_id = aws_vpc.main.id
-  
+
   route {
     cidr_block     = "0.0.0.0/0"
     nat_gateway_id = aws_nat_gateway.main[0].id
   }
-  
+
   tags = {
     Name = "${var.environment}-private-app-rt"
   }
@@ -135,7 +135,7 @@ resource "aws_route_table" "private_app" {
 # Private Database Route Table (No internet access)
 resource "aws_route_table" "private_db" {
   vpc_id = aws_vpc.main.id
-  
+
   tags = {
     Name = "${var.environment}-private-db-rt"
   }
@@ -171,7 +171,7 @@ resource "aws_security_group" "web_tier" {
   name        = "${var.environment}-web-sg"
   description = "Security group for web tier - allows HTTP/HTTPS from internet"
   vpc_id      = aws_vpc.main.id
-  
+
   ingress {
     description = "HTTP from anywhere"
     from_port   = 80
@@ -179,7 +179,7 @@ resource "aws_security_group" "web_tier" {
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
-  
+
   ingress {
     description = "HTTPS from anywhere"
     from_port   = 443
@@ -187,7 +187,7 @@ resource "aws_security_group" "web_tier" {
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
-  
+
   egress {
     description = "Allow all outbound traffic"
     from_port   = 0
@@ -195,7 +195,7 @@ resource "aws_security_group" "web_tier" {
     protocol    = "-1"
     cidr_blocks = ["0.0.0.0/0"]
   }
-  
+
   tags = {
     Name = "${var.environment}-web-sg"
   }
@@ -206,7 +206,7 @@ resource "aws_security_group" "app_tier" {
   name        = "${var.environment}-app-sg"
   description = "Security group for application tier - allows traffic from web tier only"
   vpc_id      = aws_vpc.main.id
-  
+
   ingress {
     description     = "Application port from web tier"
     from_port       = 8080
@@ -214,7 +214,7 @@ resource "aws_security_group" "app_tier" {
     protocol        = "tcp"
     security_groups = [aws_security_group.web_tier.id]
   }
-  
+
   egress {
     description = "Allow all outbound traffic"
     from_port   = 0
@@ -222,7 +222,7 @@ resource "aws_security_group" "app_tier" {
     protocol    = "-1"
     cidr_blocks = ["0.0.0.0/0"]
   }
-  
+
   tags = {
     Name = "${var.environment}-app-sg"
   }
@@ -233,7 +233,7 @@ resource "aws_security_group" "db_tier" {
   name        = "${var.environment}-db-sg"
   description = "Security group for database tier - allows MySQL from app tier only"
   vpc_id      = aws_vpc.main.id
-  
+
   ingress {
     description     = "MySQL from application tier"
     from_port       = 3306
@@ -241,7 +241,7 @@ resource "aws_security_group" "db_tier" {
     protocol        = "tcp"
     security_groups = [aws_security_group.app_tier.id]
   }
-  
+
   tags = {
     Name = "${var.environment}-db-sg"
   }
